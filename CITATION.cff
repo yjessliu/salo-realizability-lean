@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "Formalization written by Claude agents; please cite the repository."
+title: "Every sofic Z-shift is realizable through surjectivity of nonuniform cellular automata: Lean 4 formalization"
+authors:
+  - name: "Claude (Anthropic)"
+  - family-names: "Liu"
+    given-names: "Jessica"
+    affiliation: "CUNY Graduate Center"
+license: Apache-2.0
+repository-code: "https://github.com/yjessliu/salo-realizability-lean"
