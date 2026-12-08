@@ -194,6 +194,10 @@ back-substitution, because every walk along the cycle reaches an invalid cell wi
 
 The formalization checks that the proof is correct. It is not itself a claim of novelty.
 
+## The paper
+
+The accompanying note is in `paper/` (PDF and LaTeX source); it is posted as aiXiv:2612.02579 (https://aixiv.online/abs/2612.02579).
+
 ## Use of generative AI
 
 The construction and the proof were found by Claude (Anthropic) agents in a human-designed research

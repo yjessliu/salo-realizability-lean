@@ -1,0 +1,540 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+% Unnumbered boxes, so that the numbering of the results (Theorem 1 to Example 9) is unchanged.
+\newtheorem*{defn}{Definition}
+\newtheorem*{wexample}{Worked example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% Boxes (house style): definitions blue, main results orange, asides grey.
+\tcolorboxenvironment{defn}{colback=blue!3!white,colframe=blue!45!black,boxrule=0.5pt,arc=1mm,breakable}
+\newtcolorbox{keyresult}{colback=orange!5!white,colframe=orange!70!black,boxrule=0.6pt,arc=1mm}
+\newtcolorbox{inwords}{colback=gray!8!white,colframe=gray!8!white,boxrule=0pt,arc=0mm,fontupper=\small,breakable}
+\newtcolorbox{proofidea}{colback=gray!8!white,colframe=gray!8!white,boxrule=0pt,arc=0mm,fontupper=\small,breakable}
+
+\newcommand{\statusbox}[1]{\begin{center}\fbox{\begin{minipage}{0.94\linewidth}\small #1\end{minipage}}\end{center}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\F}{\mathbb{F}_2}
+\newcommand{\cS}{\mathcal{S}}
+\newcommand{\Acc}{\mathrm{Acc}}
+
+\title{Every sofic $\mathbb{Z}$-shift is realizable through surjectivity of nonuniform cellular automata}
+\author{Jessica Liu\thanks{Proved and written by Claude (Anthropic) agents; see the status box.}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A nonuniform cellular automaton is a row of cells indexed by $\mathbb{Z}$ in which each cell updates its state by its own local rule, reading a few nearby cells. Salo (2014) gave each letter of a finite alphabet a local rule and called a set $X$ of letter sequences realizable through surjectivity if this can be done so that a sequence lies in $X$ exactly when the automaton it spells out is surjective (every configuration has a preimage). Dennunzio, Formenti and Provillard (2012) showed that every realizable set is sofic: defined by forbidding a set of words recognized by a finite automaton. Salo asked which sofic sets are realizable. We show that all are, with rules that read only a cell and its two neighbours and with $4(k+1)$ states, where $k$ is the number of states of a nondeterministic automaton recognizing the forbidden words. So the realizable sets are exactly the sofic ones; this also settles Salo's questions about three example sets and about invariance under conjugacy (invertible local recoding). Idea: one track holds a guessed automaton run that each cell checks against its own letter; on a correct accepting run, two binary tracks are summed around a cycle, losing information; one wrong step makes this invertible. Proved by Claude agents (in a human-designed research program). Checked by a formalization in the proof assistant Lean 4 of the direction sofic implies realizable, with no hypotheses (https://github.com/yjessliu/salo-realizability-lean), and by AI referees (Claude models); not checked by a human expert.
+\end{abstract}
+\clearpage
+
+\statusbox{%
+\textbf{Status.} Proved by Claude agents (in a human-designed research program). Checked by a Lean~4 formalization
+and by AI referees (Claude models), each of whom first wrote their own proof; not checked by a human expert.
+\textbf{Lean:} Theorem~\ref{thm:main} and ``every sofic shift is realizable'' are formalized in Lean~4 + Mathlib with
+no hypotheses; ``realizable $\Leftrightarrow$ sofic'' over a finite alphabet is formalized assuming the published
+converse (\url{https://github.com/yjessliu/salo-realizability-lean}; Section~\ref{sec:lean}).
+\textbf{Novelty:} no earlier answer found (Section~\ref{sec:novelty}; some closed-access papers were not read); the
+question is listed as open (Q62356761) on Salo's open-problems page (snapshot of 14 August 2026).
+}
+
+%======================================================================
+\section*{Overview}
+
+\paragraph{The question in plain words.} A \emph{nonuniform cellular automaton} is a bi-infinite row of cells, each
+holding a state from a finite set $\Sigma$; at each step every cell computes its new state from the states of a few
+nearby cells, but, unlike an ordinary cellular automaton, different cells may use different rules. Salo
+\cite{Salo14} turned this into a way of describing sets of sequences. Fix a finite alphabet $\Delta$ and give each
+letter a local rule. Then every sequence $\delta\in\Delta^\Z$ spells out a nonuniform cellular automaton (cell $i$
+uses the rule of the letter $\delta_i$), and we can ask whether that automaton is \emph{surjective}, that is, whether
+every configuration of states has a preimage. A set $X\subset\Delta^\Z$ is \emph{realizable through surjectivity} if
+the rules can be chosen so that the surjective automata are exactly those spelled out by sequences in $X$.
+
+Dennunzio, Formenti and Provillard \cite{DFP12} showed (as reported and reproved by Salo \cite{Salo14}) that every
+realizable set is \emph{sofic}: it is the set of
+sequences that avoid a list of forbidden words recognizable by a finite automaton. Salo asked for the converse:
+which sofic sets are realizable? He proved it for the simplest sofic sets (subshifts of finite type) and wrote that
+``techniques cleverer than those developed here would be needed to prove an unrealizability result, or to prove that
+every sofic shift is realizable, whichever be the case'' \cite{Salo14}.
+
+\paragraph{The answer.} Every sofic set is realizable (Theorem~\ref{thm:main}). Combined with the known converse,
+the realizable sets are exactly the sofic shifts (Corollary~\ref{cor}).
+
+\begin{keyresult}
+\textbf{Main result, informally.} Take any set $X$ of sequences defined by forbidding the words accepted by a
+finite automaton with $k$ states. Then one can assign to each letter a rule that looks only at a cell and its two
+neighbours, using $4(k+1)$ cell states, so that the automaton spelled out by a sequence is surjective exactly when
+the sequence lies in $X$. The precise statement is Theorem~\ref{thm:main}.
+\end{keyresult}
+
+\paragraph{Why it matters.} The result completes the description of the realizable sets: they are exactly the
+sofic shifts, which answers the question Salo called ``the main question we set out to solve'' \cite{Salo14} and
+the corresponding question on his open-problems page \cite{SaloPage}. Two further questions of Salo follow at once:
+his three example sets $X_1,X_2,X_3$ are realizable, and realizability is preserved by conjugacy. Nonuniform
+cellular automata are still studied actively; for example, Paturi and Kari \cite{PK25} studied surjunctivity and
+the Garden of Eden theorem for them in 2025.
+
+\paragraph{The method in one picture.} Each cell state has three parts: a \emph{marker}, which never changes, and
+two bits called \emph{lanes}. The marker track is read as a guess of a run of the automaton. Each cell checks one
+step of the guessed run against its own letter. On a stretch where every step is correct and the run accepts (so the
+letters there form a forbidden word), the lanes are added up around a cycle, which loses one bit of information and
+so is not surjective (Figure~\ref{fig:cycle}). If even one step is wrong, the cycle is broken and the lane map can be
+inverted by hand.
+
+\paragraph{Reading guide.} Section~1 quotes the questions. Section~2 gives the definitions, each with a small
+example; the running example is the golden mean shift (no two adjacent $1$s). Section~3 states the results,
+Section~4 the construction, and Section~5 the proof. Section~6 describes how the result was checked: the Lean
+formalization, AI refereeing and computer tests, and the novelty search.
+
+%======================================================================
+\section{The question}
+This section quotes the questions answered here.
+
+\begin{quote}
+\emph{``Question 1. Which sofic shifts are realizable through surjectivity?''}\hfill \cite[Sec.~1]{Salo14}
+\end{quote}
+\begin{quote}
+\emph{``(Q62356761) Are all sofic $\Z$-shifts $X$ realizable through surjectivity of nonuniform cellular automata,
+in the sense that we can find a set of local rules such that the set of sequences over these rules which give a
+surjective map is exactly $X$ (up to renaming symbols)?''}\hfill \cite{SaloPage}
+\end{quote}
+Related questions in \cite{Salo14}: Question~2 (``Is any [of] the following sofic shifts in $\cS$?'' for
+$X_1=B^{-1}(0^*1^*+1^*0^*)$, $X_2=B^{-1}((00+01)^*)$, $X_3=B^{-1}(0^*1^*0^*)$; also Q80139192, Q96181689,
+Q63239731 on \cite{SaloPage}) and Question~3 (``Is the class $\cS$ closed under conjugacy?'').
+Numbering follows the preprint version of \cite{Salo14} dated 17 September 2014.
+
+In \cite{Salo14} the question is described as ``the main question we set out to solve''. Salo proved there that all
+subshifts of finite type are realizable, and wrote that ``techniques cleverer than those developed here would be
+needed to prove an unrealizability result, or to prove that every sofic shift is realizable, whichever be the case''.
+
+\begin{inwords}
+\textbf{In words.} Question~1 asks which sofic sets are realizable, and Q62356761 asks whether all of them are; both are answered by ``all''. Questions~2 and~3 are
+special cases and consequences that follow once the answer is yes.
+\end{inwords}
+
+%======================================================================
+\section{Definitions}
+This section gives the four notions in the statement: nonuniform cellular automata, realizability, sofic shifts and
+nondeterministic finite automata. We follow \cite[Sec.~2]{Salo14}. Each definition is followed by a small worked
+example.
+
+\paragraph{Nonuniform cellular automata.} An ordinary cellular automaton applies the same local rule at every cell.
+Here each cell may have its own rule, and the rule is chosen by a letter written at that cell.
+
+\begin{defn}[local rule, nonuniform CA]
+A \emph{local rule} over a finite set $\Sigma$ (the \emph{states}) is a finite $P\subset\Z$ with a function
+$f:\Sigma^{P}\to\Sigma$. A sequence $(f_i)_{i\in\Z}$ of local rules defines the \emph{nonuniform cellular
+automaton} $c:\Sigma^\Z\to\Sigma^\Z$, $c(x)_i=f_i(x_{i+P_i})$.
+\end{defn}
+
+\paragraph{Realizability.} The letters of an alphabet $\Delta$ select the rules. The question is which sets of letter
+sequences can be singled out by surjectivity.
+
+\begin{defn}[symbol projection, realizable through surjectivity]
+Let $\Delta$ be a finite alphabet. A \emph{symbol projection} is any function $\pi$ from $\Delta$ to a finite
+set of local rules over one $\Sigma$; it need not be injective. For $\delta\in\Delta^\Z$ write $\pi\delta$ for the
+nonuniform CA with rule $\pi(\delta_i)$ at cell $i$.
+
+A set $X\subset\Delta^\Z$ is \emph{realizable through surjectivity} ($X\in\cS$) if for some $\Sigma$ and $\pi$:
+$\pi\delta$ is surjective on $\Sigma^\Z$ $\iff$ $\delta\in X$.
+\end{defn}
+
+\begin{wexample}[a realizable set]
+Let $\Delta=\{a,b\}$ and $\Sigma=\{0,1\}$. Let $\pi(a)$ be the identity rule ($P=\{0\}$, $f(x_0)=x_0$) and $\pi(b)$
+the constant rule ($P=\{0\}$, $f(x_0)=0$). If $\delta$ is all $a$, then $\pi\delta$ is the identity map, which is
+surjective. If $\delta_i=b$ for some $i$, every output has $0$ at cell $i$, so a configuration with $1$ at cell $i$
+has no preimage. Hence $\pi\delta$ is surjective exactly when $\delta$ contains no $b$: the one-point set
+$X=\{\dots aaa\dots\}$ is realizable, with $2$ states. (Checked by hand.)
+\end{wexample}
+
+\paragraph{Sofic shifts.} A convenient way to describe a set of sequences is by forbidden words. Sofic shifts are the
+sets for which the list of forbidden words can be recognized by a finite automaton.
+
+\begin{defn}[the shift $X_F$; sofic]
+For a set of nonempty words $F\subset\Delta^+$ let $X_F$ be the set of $\delta\in\Delta^\Z$ none of whose
+finite factors $\delta_{[s,t]}$ lies in $F$. A subshift is \emph{sofic} iff $X=X_F$ for a regular $F$; one can take
+$F=\Delta^+\setminus L(X)$, where $L(X)$ is the (regular) language of $X$. The set $F$ need not be closed under
+taking factors. (If $X=\emptyset$ this gives $F=\Delta^+$.)
+\end{defn}
+This is Salo's own definition of sofic \cite[Sec.~2]{Salo14} (``If $F$ can be taken to be a regular language, $X$ is
+said to be sofic''). Here a factor $\delta_{[s,t]}$ is the word $\delta_s\delta_{s+1}\cdots\delta_t$ with $s\le t$,
+and $\Delta^+$ is the set of nonempty finite words.
+
+\begin{wexample}[golden mean shift]
+Let $\Delta=\{0,1\}$ and $F=\{11\}$. Then $X_F$ is the set of binary sequences with no two adjacent $1$s, the
+\emph{golden mean shift}. For example $\cdots 0\,1\,0\,0\,1\,0\cdots$ lies in $X_F$, while any sequence containing
+the factor $\delta_5\delta_6=11$ does not. The set $F=\{11\}$ is finite, hence regular, so $X_F$ is sofic.
+\end{wexample}
+
+\paragraph{Automata.} The construction uses an automaton that may guess. Nondeterminism costs nothing here, because
+the guess is written on the marker track of the configuration the automaton acts on.
+
+\begin{defn}[NFA]
+A nondeterministic finite automaton (NFA) $(Q,I,\tau,\Acc)$ for $F$: states $Q$, initial states $I$,
+transitions $\tau(q,a)\subset Q$, accepting states $\Acc$. It accepts $w_1\cdots w_n$ iff there is a run
+$q_1\in I$, $q_{j+1}\in\tau(q_j,w_j)$ $(1\le j\le n)$, $q_{n+1}\in\Acc$.
+\end{defn}
+
+\begin{wexample}[an NFA for $F=\{11\}$]
+Take $Q=\{q_0,q_1,q_2\}$, $I=\{q_0\}$, $\Acc=\{q_2\}$, with $\tau(q_0,1)=\{q_1\}$, $\tau(q_1,1)=\{q_2\}$ and all other
+$\tau(q,a)=\emptyset$. The word $11$ is accepted by the run $q_0,q_1,q_2$. The word $1$ is not: its only run is
+$q_0,q_1$, and $q_1\notin\Acc$. The word $10$ has no run, because $\tau(q_1,0)=\emptyset$. A word starting with $0$ has no run at all, and no word of length $3$ or more has a
+run, because $\tau(q_2,a)=\emptyset$. So this NFA accepts exactly $F=\{11\}$. (Checked by hand.)
+\end{wexample}
+
+\paragraph{Summary.} We now have the objects in the statement: rules chosen by letters, the set $\cS$ of realizable
+sets, and sofic shifts $X_F$ described by an NFA for $F$. The next section states the result.
+
+%======================================================================
+\section{Result}
+This section states the main theorem and its consequences. The construction is in Section~4 and the proof in
+Section~5.
+
+\begin{keyresult}
+\begin{theorem}\label{thm:main}
+Let $X\subset\Delta^\Z$ be sofic, $X=X_F$ with $F\subset\Delta^+$ regular, accepted by an NFA with state set $Q$.
+Then $X$ is realizable through surjectivity with $|\Sigma|=4(|Q|+1)$ states and radius-1 rules.
+\end{theorem}
+\end{keyresult}
+
+\begin{inwords}
+\textbf{In words.} Every sofic set is realizable. The rules read only a cell and its two neighbours, and the number
+of cell states is four times one more than the number of automaton states. For the golden mean shift with the
+$3$-state NFA above this gives $4(3+1)=16$ states. The bound need not be the smallest possible: the one-point set in
+the first worked example of Section~2 is $X_{\{b\}}$, whose $2$-state NFA ($q_0\xrightarrow{b}q_1$, $\Acc=\{q_1\}$)
+gives $12$ states, while $2$ states suffice there.
+\end{inwords}
+
+\begin{corollary}\label{cor}
+$\cS$ is exactly the class of sofic $\Z$-shifts. Hence the answer to Q62356761 is yes; $X_1,X_2,X_3\in\cS$
+(Question~2); and $\cS$ is closed under conjugacy (Question~3).
+\end{corollary}
+\begin{proof}
+Theorem~\ref{thm:main} gives ``sofic $\Rightarrow$ realizable''. The converse, ``every $X\in\cS$ is sofic'', is
+proved by Dennunzio, Formenti and Provillard \cite{DFP12} as reported in \cite[p.~4]{Salo14}, and reproved in
+\cite[Prop.~11 and the discussion after it]{Salo14}. $X_1,X_2,X_3$ are of the form $B^{-1}(L)$ with $L$ regular,
+hence sofic. Sofic shifts are closed under conjugacy (indeed under factor maps).
+\end{proof}
+
+\begin{inwords}
+\textbf{In words.} Being realizable and being sofic are the same thing. The new part is ``sofic $\Rightarrow$
+realizable''; the other direction is the published converse. The answer to Question~3 uses both directions: a
+conjugate of a realizable set is sofic (by the converse and closure of sofic shifts under conjugacy), hence
+realizable (by Theorem~\ref{thm:main}).
+\end{inwords}
+
+\paragraph{Summary.} Everything rests on Theorem~\ref{thm:main}. The next section gives the rules.
+
+%======================================================================
+\section{The construction}
+This section defines the rules. The idea is that the input sequence $\delta$ is fixed, but the configuration $x$ on
+which the automaton acts is arbitrary, so a part of $x$ can serve as a guess that the rules check. A
+nonsurjective map has to be produced exactly when $\delta$ contains a forbidden word, and the guess is a run of the
+NFA that would witness such a word.
+
+Fix $F$ and the NFA as in Theorem~\ref{thm:main}. Let $M=\{\#\}\cup Q$ and $\Sigma=M\times\F\times\F$; write a state
+as $(m,u,v)$ and call $m$ the \emph{marker}, $u,v$ the two \emph{lanes}. For each letter $a\in\Delta$ the rule
+$\pi_a$ has neighbourhood $\{-1,0,1\}$ and acts at cell $i$ as follows.
+\begin{enumerate}
+\item The marker is copied: the output marker is $m_i$.
+\item If $m_i=\#$: output lanes $(u_i,v_i)$ unchanged.
+\item If $m_i\in Q$: let $L=[m_{i-1}=\#]$ (``left end'') and $R=[m_{i+1}=\#]$ (``right end''). The cell is
+\emph{valid} if
+\[ (L\Rightarrow m_i\in I)\quad\text{and}\quad
+\begin{cases} \tau(m_i,a)\cap\Acc\neq\emptyset & \text{if } R,\\ m_{i+1}\in\tau(m_i,a) & \text{if not } R.\end{cases}\]
+A valid cell outputs (mod 2)
+\[ u'=u_i+\begin{cases}v_i&R\\u_{i+1}&\text{not }R\end{cases},\qquad
+v'=v_i+\begin{cases}u_i&L\\v_{i-1}&\text{not }L\end{cases}. \]
+An invalid cell outputs $(u_i,v_i)$ unchanged.
+\end{enumerate}
+Validity uses only $m_{i-1},m_i,m_{i+1}$ and the cell's own letter $a$, so $\pi_a$ is a radius-1 local rule.
+Letters with identical transition rows get identical rules; this is allowed (Salo's $\pi$ need not be injective).
+
+Here $[\,\cdot\,]$ is $1$ if the condition holds and $0$ otherwise, so ``$L$'' means the cell is the left end of a
+stretch of non-$\#$ markers. The number of states is $|M|\cdot 2\cdot 2=4(|Q|+1)$, as claimed in
+Theorem~\ref{thm:main}.
+
+\paragraph{Picture.} The marker track is a guess, written in the input, of an automaton run. Each cell checks its
+own step of the guessed run against the letter it knows. Where the whole guessed run is correct and accepting
+(so the letters under it form a forbidden word), the lanes perform a cyclic XOR, which is not surjective; one wrong
+step anywhere breaks the cycle and makes it bijective.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1.6cm,y=1cm,>={Stealth[length=2mm]}]
+\tikzset{nd/.style={circle,draw,inner sep=1.5pt,font=\small,minimum size=7mm}}
+\foreach \i/\m in {0/\#,1/m_1,2/m_2,3/m_3,4/\#} {\node[font=\small] at (\i,1.5) {$\m$};}
+\node[font=\scriptsize,anchor=east] at (-0.4,1.5) {marker};
+\node[font=\scriptsize,anchor=east] at (-0.4,0.6) {lane $u$};
+\node[font=\scriptsize,anchor=east] at (-0.4,-0.6) {lane $v$};
+\foreach \i in {1,2,3} {\node[nd] (u\i) at (\i,0.6) {$u_\i$}; \node[nd] (v\i) at (\i,-0.6) {$v_\i$};}
+\draw[->,thick] (u1) -- (u2); \draw[->,thick] (u2) -- (u3);
+\draw[->,thick] (u3) to[bend left=50] (v3);
+\draw[->,thick] (v3) -- (v2); \draw[->,thick] (v2) -- (v1);
+\draw[->,thick] (v1) to[bend left=50] (u1);
+\draw[gray,dashed] (0.5,-1.2) -- (0.5,1.9); \draw[gray,dashed] (3.5,-1.2) -- (3.5,1.9);
+\end{tikzpicture}
+\caption{A region of three cells with markers $m_1,m_2,m_3\in Q$ between two $\#$ cells. The six lane bits form the cycle
+$u_1\to u_2\to u_3\to v_3\to v_2\to v_1\to u_1$. When all three cells are valid, each bit $z$ is replaced by
+$z+s(z)$, where $s(z)$ is the next bit on the cycle. The fold at each end is what lets a cycle of any length be
+built from rules that see only one cell to each side.}
+\label{fig:cycle}
+\end{figure}
+
+\begin{wexample}[the rules on the golden mean shift]
+Use the NFA for $F=\{11\}$ from Section~2, so $|\Sigma|=16$. Take a sequence with $\delta_1\delta_2=11$, and a
+configuration with markers $m_0=\#$, $m_1=q_0$, $m_2=q_1$, $m_3=\#$.
+\begin{itemize}
+\item Cell $1$ (letter $1$) is a left end, and $q_0\in I$. It is not a right end, and $m_2=q_1\in\tau(q_0,1)=\{q_1\}$.
+So it is valid, and outputs $u'=u_1+u_2$, $v'=v_1+u_1$.
+\item Cell $2$ (letter $1$) is a right end, and $\tau(q_1,1)=\{q_2\}$ meets $\Acc=\{q_2\}$. It is not a left end, so
+there is no start check. So it is valid, and outputs $u'=u_2+v_2$, $v'=v_2+v_1$.
+\end{itemize}
+The four lane outputs $u_1+u_2$, $u_2+v_2$, $v_2+v_1$, $v_1+u_1$ add up to $0$ mod $2$, so a target with exactly
+one $1$ among these four lane bits (and markers $\#q_0q_1\#$ there) has no preimage. If instead $\delta_2=0$, then
+$\tau(q_1,0)=\emptyset$, so cell $2$ is invalid and outputs $(u_2,v_2)$ unchanged. If the markers are $q_1q_1$ on
+$\delta_1\delta_2=11$, cell $1$ is a left end with $q_1\notin I$, so it is invalid. (All checked by hand; the first two
+situations are the two cases of Example~\ref{ex:two} below.)
+\end{wexample}
+
+\paragraph{Summary.} The rules copy the marker, check one step of a guessed run, and XOR lane bits along a folded
+cycle where the check passes. The next section shows that this realizes $X_F$.
+
+%======================================================================
+\section{Proof}
+This section proves Theorem~\ref{thm:main}. Throughout, $\delta\in\Delta^\Z$ is fixed.
+
+\begin{proofidea}
+\textbf{Idea of the proof.} (1) The marker track never changes, so surjectivity can be checked one marker
+configuration at a time, and then one stretch of non-$\#$ markers (a \emph{region}) at a time (Lemma~\ref{lem:M}).
+(2) On a finite region the lane map is XOR around a cycle at the valid cells: if every cell is valid it loses
+parity, otherwise it is invertible (Lemma~\ref{lem:C}). Infinite regions are always onto (Lemma~\ref{lem:I}).
+(3) A finite region is all-valid exactly when its markers spell an accepting run on the word below it
+(Lemma~\ref{lem:V}). So the map fails to be onto exactly when some factor of $\delta$ is in $F$.
+\end{proofidea}
+
+For $\delta\in\Delta^\Z$ write $\Phi=\pi\delta$.
+
+\begin{lemma}[markers]\label{lem:M}
+$\Phi$ is surjective iff for every marker configuration $m\in M^\Z$ the induced map $\Phi_m$ on lane configurations
+$(u,v)\in(\F^2)^\Z$ is surjective. Moreover $\Phi_m$ is a product of independent maps, one for each
+\emph{region} (maximal interval of cells with $m\neq\#$), and the identity at cells with $m=\#$.
+\end{lemma}
+\begin{proof}
+The output marker track equals the input marker track, so a preimage of a target $(m,u',v')$ must have marker
+track $m$. Regions are maximal, so two regions are never adjacent. A cell in a region reads lanes only from cells
+of the same region: a left-end cell uses $u_i$ instead of $v_{i-1}$, and a right-end cell uses $v_i$ instead of
+$u_{i+1}$. Hence $\Phi_m$ splits as stated, and it is onto iff each region map is onto (preimages can be chosen
+independently in each region).
+\end{proof}
+
+\begin{inwords}
+\textbf{In words.} The markers are frozen, so they cut the line into independent pieces; the whole map is onto
+exactly when every piece is.
+\end{inwords}
+
+\begin{lemma}[the folded cycle]\label{lem:C}
+Let a region be the finite interval of cells $1,\dots,n$ ($n\ge1$). Arrange its $2n$ lane variables on a cycle
+\[ u_1\to u_2\to\cdots\to u_n\to v_n\to v_{n-1}\to\cdots\to v_1\to u_1 \]
+and write $s(z)$ for the successor of $z$. Then a valid cell outputs $z+s(z)$ for each of its two variables $z$,
+and an invalid cell outputs $z$. Consequently:
+\begin{enumerate}
+\item[(i)] if all $n$ cells are valid, the region map is not onto;
+\item[(ii)] if some cell is invalid, the region map is a bijection.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+The first claim is the rule read off the cycle: for $u_i$ the successor is $u_{i+1}$, or $v_n$ when $i=n$ (right
+end); for $v_i$ it is $v_{i-1}$, or $u_1$ when $i=1$ (left end). For $n=1$ the cycle is $u_1\to v_1\to u_1$ and the
+two outputs are $u_1+v_1$ and $v_1+u_1$.
+
+(i) The sum of all $2n$ outputs is $\sum_z (z+s(z))=2\sum_z z=0$, since $s$ is a bijection of the cycle. So a
+target whose lanes in the region contain exactly one $1$ has no preimage.
+
+(ii) Write $y_z$ for the output at node $z$. Each node satisfies either $z=y_z$ (invalid cell) or $z=y_z+s(z)$
+(valid cell). From any node $z$, walking forward along the cycle reaches a node of an invalid cell; let $z^*$ be
+the first such node at or after $z$. Then
+\[ z = y_z + y_{s(z)} + \cdots + y_{z^*}, \]
+summing over the nodes from $z$ to $z^*$. So every target has exactly one preimage.
+\end{proof}
+
+\begin{inwords}
+\textbf{In words.} All valid: the outputs always have even parity, so half the targets are missed. At least one invalid
+cell: its two bits are copied unchanged, and every other bit can be recovered by walking forward along the cycle to
+the nearest copied bit, adding up outputs on the way.
+\end{inwords}
+
+\begin{example}\label{ex:two}
+$n=2$, both cells valid: outputs $(u_1+u_2,\ u_2+v_2,\ v_2+v_1,\ v_1+u_1)$; their sum is $0$, so the target
+$(1,0,0,0)$ is missed. If cell 2 is invalid: outputs $(u_1+u_2,\ u_2,\ v_2,\ v_1+u_1)$, and from $y$ we read off
+$u_2=y_{u_2}$, $v_2=y_{v_2}$, $u_1=y_{u_1}+u_2$, $v_1=y_{v_1}+u_1$.
+\end{example}
+
+For instance, with target $y=(y_{u_1},y_{u_2},y_{v_2},y_{v_1})=(1,0,0,0)$ in the second case, the recipe gives
+$u_2=0$, $v_2=0$, $u_1=1$, $v_1=1$, and indeed $(u_1+u_2,u_2,v_2,v_1+u_1)=(1,0,0,0)$. (Checked by hand.)
+
+The next lemma handles regions that are infinite in one or both directions. Such a region lacks a right end, a left
+end or both, so its lane bits form an infinite path rather than a cycle, and the lemma shows that it never blocks
+surjectivity.
+
+\begin{lemma}[infinite regions]\label{lem:I}
+If a region is infinite ($[1,\infty)$, $(-\infty,n]$ or $\Z$), its map is onto.
+\end{lemma}
+\begin{proof}
+The successor rule of Lemma~\ref{lem:C} still makes sense away from the missing end(s). For $[1,\infty)$ the nodes
+form one two-way infinite path $\cdots\to v_2\to v_1\to u_1\to u_2\to\cdots$; for $(-\infty,n]$ the path
+$\cdots\to u_{n-1}\to u_n\to v_n\to v_{n-1}\to\cdots$; for $\Z$ two two-way infinite paths, the $u$-lane running
+right and the $v$-lane running left. Every node has a successor, and each cell imposes the equations $z=y_z$ or
+$z=y_z+s(z)$ on its two nodes.
+
+Fix a target $y$. For each $N$, consider only the cells of the region within distance $N$ of a fixed cell. Their
+equations involve finitely many nodes; set the (at most two) nodes that are successors of these but not among
+them to $0$, and solve backwards along the path(s): each node is determined from its successor. This gives a lane
+configuration $z^{(N)}$ satisfying all equations of those cells. The lane configurations form a compact space
+$(\F^2)^\Z$, so some subsequence of $z^{(N)}$ converges; since every equation involves only finitely many
+coordinates, the limit satisfies all equations, i.e.\ it is a preimage of $y$.
+\end{proof}
+
+\begin{inwords}
+\textbf{In words.} On a finite piece of an infinite region one can always solve the equations, because there is
+always a free bit just past the piece to start from; compactness glues these finite solutions into one. (The Lean
+proof avoids this lemma: it applies compactness once to the whole map; see Section~\ref{sec:lean}.)
+\end{inwords}
+
+\begin{lemma}[validity means acceptance]\label{lem:V}
+A finite region $1,\dots,n$ carrying letters $w=\delta_1\cdots\delta_n$ is all-valid iff $m_1\in I$,
+$m_{j+1}\in\tau(m_j,w_j)$ for $j<n$, and $\tau(m_n,w_n)\cap\Acc\ne\emptyset$; that is, iff $m_1,\dots,m_n$ extend
+(by some $q_{n+1}\in\Acc$) to an accepting run of the NFA on $w$. Hence some marking of the region is all-valid
+iff $w\in F$.
+\end{lemma}
+\begin{proof}
+Read off the definition of validity: the left-end cell checks $m_1\in I$, interior steps check the transitions,
+and the right-end cell checks that some transition on its letter reaches an accepting state. (The last state
+$q_{n+1}$ is not written on the tape.)
+\end{proof}
+
+\begin{inwords}
+\textbf{In words.} The cells of a region jointly check, step by step, that the markers are an accepting run on the
+letters below; this is where the NFA for $F$ enters. In the golden mean example, the markers $q_0q_1$ over $11$ pass
+every check, and no marking over $10$ does.
+\end{inwords}
+
+Now the pieces combine.
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+We show: $\pi\delta$ is surjective iff $\delta\in X_F$.
+
+($\Rightarrow$) Suppose $\delta\notin X_F$, so some factor $w=\delta_{[s,t]}$ lies in $F$ (and $s\le t$ since
+$F\subset\Delta^+$). Choose an accepting run on $w$, put its first $t-s+1$ states as markers on $[s,t]$ and $\#$
+elsewhere. Then $[s,t]$ is a region and is all-valid (Lemma~\ref{lem:V}), so its map is not onto
+(Lemma~\ref{lem:C}(i)), so $\pi\delta$ is not onto (Lemma~\ref{lem:M}).
+
+($\Leftarrow$) Suppose $\delta\in X_F$ and let $m$ be any marker configuration. A finite region carries a word not
+in $F$, so by Lemma~\ref{lem:V} it has an invalid cell and its map is bijective (Lemma~\ref{lem:C}(ii)). Infinite
+regions are onto by Lemma~\ref{lem:I}. By Lemma~\ref{lem:M}, $\pi\delta$ is onto.
+\end{proof}
+
+\paragraph{Where the hypotheses are used.} Regularity of $F$ is used only to get an NFA with a finite state set $Q$,
+which makes $\Sigma$ finite. The assumption $F\subset\Delta^+$ is used in the ($\Rightarrow$) direction, to get a
+region of length at least $1$ (Remark~\ref{rem:empty}). Nondeterminism of the NFA costs nothing, since the
+marker track may hold any run.
+
+\begin{remark}[why $F\subset\Delta^+$]\label{rem:empty}
+Regions have length at least $1$, so the construction cannot detect the empty word. If $F$ contained the empty
+word then $X_F=\emptyset$, but the rules would realize the shift of $F\setminus\{\varepsilon\}$ instead (for
+$F=\{\varepsilon\}$, the full shift). This is why the theorem assumes $F\subset\Delta^+$; for $X=\emptyset$ use
+$F=\Delta$.
+\end{remark}
+
+\begin{example}[the shift $X_3$]
+$X_3=B^{-1}(0^*1^*0^*)$ is the set of binary sequences with no factor in $F=10^+1$. An NFA: $I=\{q_0\}$,
+$q_0\xrightarrow{1}q_1\xrightarrow{0}q_2$, $q_2\xrightarrow{0}q_2$, $q_2\xrightarrow{1}q_F$, $\Acc=\{q_F\}$; four
+states, so $|\Sigma|=20$. A state with no outgoing transitions never makes a cell valid, and the last state of a
+run is never written, so $q_F$ can be dropped from the marker alphabet: $16$ states suffice. For the word $101$,
+the markers $q_0q_1q_2$ make all three cells valid and the six lane variables are XORed around a cycle; the word
+$1001$ with markers $q_0q_1q_2q_2$ is also all-valid; for the word $100$ every marking has an invalid cell.
+\end{example}
+
+This example also shows that $F$ need not be closed under taking factors: $101\in F$ but $10\notin F$.
+
+\paragraph{Summary.} The proof is complete. The next section describes how it was checked, starting with the formal
+proof in Lean.
+
+%======================================================================
+\section{How this was checked}\label{sec:checked}
+
+\paragraph{Lean formalization.}\label{sec:lean} A Lean~4 + Mathlib formalization, also written by Claude agents, is
+public at \url{https://github.com/yjessliu/salo-realizability-lean}. With no hypotheses it proves
+\texttt{main\_nfa}, which is Theorem~\ref{thm:main} (neighbourhood exactly $\{-1,0,1\}$, exactly $4(|Q|+1)$
+states), and \texttt{main\_sofic}: every sofic shift is realizable through surjectivity. These two hold for any
+alphabet, and the NFA may accept the empty word, which is ignored since only nonempty factors are forbidden.
+\texttt{main\_iff} (over a finite alphabet, realizable $\Leftrightarrow$ sofic) assumes the converse as an
+explicit hypothesis, in the form stated and reproved by Salo \cite[Sec.~2 and Prop.~11]{Salo14}
+(Dennunzio--Formenti--Provillard \cite{DFP12}, Theorem~10 as cited by Salo); the converse is not proved in Lean.
+The definitions are Salo's \cite[Sec.~2]{Salo14}, including $\pi$ not necessarily injective and ``sofic'' as
+$X=X_F$ with $F$ regular (the equivalence with other textbook definitions is not formalized). The repository
+reports no \texttt{sorry} and only the axioms \texttt{propext}, \texttt{Classical.choice} and
+\texttt{Quot.sound}. An AI audit compared the formal statements with Salo's paper (without rebuilding the
+project); verdict: faithful, with the caveats in this paragraph. No human has checked the formal statements. The
+Lean proof applies compactness once to the whole map, so Lemma~\ref{lem:I} is not formalized as such. Not
+formalized: the parts of Corollary~\ref{cor} on Questions~2 and~3 (Question~3 also needs closure of sofic shifts
+under conjugacy, which is not in Mathlib), Remark~\ref{rem:empty}, and the examples. Salo's web page asks for
+realizability ``up to renaming symbols''; in Salo's paper this means an arbitrary symbol projection, as used here.
+If the phrase is read as requiring a one-to-one $\pi$, the Lean result is slightly weaker than that reading,
+because letters with identical transition rows get the same rule; a one-to-one version is not formalized.
+
+\paragraph{AI referees and computer tests.} Three AI referees (Claude models) each wrote their own proof before
+reading the proof, and all confirmed the construction, Theorem~\ref{thm:main} and Corollary~\ref{cor}; the
+third checked the proofs as printed here line by line. This is weaker evidence than independent proofs: the
+construction was first suggested by a reviewer model consulted while writing, one referee had seen an outline of
+the lemmas, and the referees' constructions coincide with ours up to notation. Computer tests checked, for the
+full, empty, golden mean and even shifts and $X_3$, every word of length $\le14$ (an independent implementation)
+and $\le12$ (the rules of Section~4), and all words up to length 7--8 with a third checker backed by a
+product-automaton argument for all lengths: no mismatches. Removing the start check, the end check or the fold
+produced mismatches, so the tests can fail. The exact realized shift also equalled the target for $X_1$, $X_2$,
+$X_3$, the even shift, other designed examples and 155 random automata.
+
+\paragraph{Not claimed.} Nothing about realizations with a fixed number of states (the classes $\cS_n$), about
+linear or homomorphic rules (Salo's Question~4 and Q51522054; our validity check is nonlinear), about bipermutive
+rules, or about realization through injectivity or other properties.
+
+\paragraph{Novelty search and related work.}\label{sec:novelty} Searched, with no earlier answer found: Salo's
+open- and closed-problems pages (2026 snapshots; all four questions listed open, none listed closed); a snapshot of
+aiXiv; Salo's 40 most recent arXiv papers in math.DS; the 11 papers citing \cite{Salo14} found by Semantic
+Scholar, with full-text search of those on arXiv; recent papers of Hoyrup on local generation of languages; web
+and MathOverflow searches. Not read: Dennunzio--Formenti--Provillard, ``Local rule distributions, language
+complexity and non-uniform cellular automata'' (Theoret. Comput. Sci., 2013) and ``Three research directions in
+non-uniform cellular automata'' (2014) (closed access), and their LATA 2012 paper (the converse is cited here as
+reported by Salo); the full Google Scholar list of citing papers; Ilkka T\"orm\"a's papers individually.
+
+Closest prior work: Salo's own Theorem~1 (all SFTs are realizable; local rules detect neighbouring rules through
+input patterns) and Lemma~4 (cyclic XOR, of bounded length) in \cite{Salo14}; and Paturi--Kari \cite{PK25}, who use
+a static background track that each rule checks against its own letter, for a different purpose (surjunctivity
+and Garden-of-Eden questions). The new ingredients here are guessing a whole automaton run on the marker track and
+folding the XOR cycle onto two lanes so that its length is unbounded at radius $1$.
+
+\begin{thebibliography}{9}
+\bibitem{Salo14} V.~Salo, Realization problems for nonuniform cellular automata, Theoret. Comput. Sci. 559
+(2014) 91--107. Preprint version of 17 September 2014 used for numbering.
+\bibitem{SaloPage} V.~Salo, list of open problems on his web page, snapshot of 14 August 2026.
+\bibitem{DFP12} A.~Dennunzio, E.~Formenti, J.~Provillard, Computational complexity of rule distributions of
+non-uniform cellular automata, in: LATA 2012, Springer, 2012, 204--215.
+\bibitem{PK25} K.~Paturi, J.~Kari, On the surjunctivity and the Garden of Eden theorem for non-uniform cellular
+automata, arXiv:2507.06987 (2025).
+\end{thebibliography}
+\end{document}
